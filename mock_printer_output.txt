@@ -1,0 +1,15 @@
+=== MOCK PRINTER OUTPUT ===
+Timestamp: 2026-03-12 09:07:43.751138
+
+SIZE 100 mm,70 mm
+GAP 2 mm,0
+CLS
+TEXT 20,20,"0",0,10,10,"Product: Ultra High"
+TEXT 20,40,"0",0,10,10,"Precision Wireless"
+TEXT 20,60,"0",0,10,10,"Gaming Mouse With RGB"
+TEXT 20,80,"0",0,10,10,"Lighting"
+BARCODE 400,100,"128",80,1,0,2,2,"LOGI-MSE-001"
+TEXT 20,200,"0",0,10,10,"Brand: Logitech"
+BARCODE 400,220,"128",80,1,0,2,2,"ORD123456"
+TEXT 20,320,"0",0,10,10,"MRP: 999"
+PRINT 1
