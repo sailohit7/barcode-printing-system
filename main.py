@@ -31,7 +31,7 @@ def run_backend_test():
         "product_name": "Gaming Mouse",
         "brand": "Logitech",
         "mrp": "999",
-        "sku": "LOGI001",
+        "sku": "LOGI001",  
         "order_id": "ORD1001"
     }
 

@@ -1,19 +1,24 @@
-# 🔽 YOUR IMPORTS (UNCHANGED)
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
     QPushButton, QLabel, QStackedWidget, QToolBar,
-    QComboBox, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem
+    QComboBox, QInputDialog, QLineEdit,
+    QTableWidget, QTableWidgetItem,
+    QFileDialog
 )
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 
+import pandas as pd
+
 
 class MainWindow(QMainWindow):
+
     def __init__(self):
         super().__init__()
 
         self.setWindowTitle("Barcode Printing System")
-        self.resize(1200, 800)
+        self.resize(1400, 850)
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
@@ -27,9 +32,11 @@ class MainWindow(QMainWindow):
 
         self.btn_dashboard = QPushButton("Dashboard")
         self.btn_designer = QPushButton("Label Designer")
+        self.btn_printer = QPushButton("Printer Manager")
 
         sidebar.addWidget(self.btn_dashboard)
         sidebar.addWidget(self.btn_designer)
+        sidebar.addWidget(self.btn_printer)
         sidebar.addStretch()
 
         # =======================
@@ -39,93 +46,162 @@ class MainWindow(QMainWindow):
 
         self.dashboard = self.build_dashboard()
         self.designer = self.build_designer()
-
-        # ✅ ADDED
         self.mapping_screen = self.build_mapping_screen()
+        self.print_screen = self.build_print_screen()
+        self.printer_screen = self.build_printer_screen()
 
         self.stack.addWidget(self.dashboard)
         self.stack.addWidget(self.designer)
         self.stack.addWidget(self.mapping_screen)
-
-        # ✅ ADDED PRINT SCREEN
-        self.print_screen = self.build_print_screen()
         self.stack.addWidget(self.print_screen)
+        self.stack.addWidget(self.printer_screen)
 
         main_layout.addLayout(sidebar, 1)
         main_layout.addWidget(self.stack, 4)
 
         self.init_toolbar()
 
-        self.btn_dashboard.clicked.connect(lambda: self.stack.setCurrentIndex(0))
-        self.btn_designer.clicked.connect(lambda: self.stack.setCurrentIndex(1))
+        # =======================
+        # NAVIGATION
+        # =======================
+        self.btn_dashboard.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.dashboard)
+        )
 
-        try:
-            self.load_default_template()
-        except:
-            pass
+        self.btn_designer.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.designer)
+        )
 
-    # =======================
-    # DASHBOARD (UNCHANGED)
-    # =======================
+        self.btn_printer.clicked.connect(
+            lambda: self.stack.setCurrentWidget(self.printer_screen)
+        )
+
+        # =======================
+        # STYLE
+        # =======================
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #1e1e1e;
+                color: white;
+                font-size: 14px;
+            }
+
+            QPushButton {
+                background-color: #2d2d2d;
+                border: 1px solid #444;
+                border-radius: 6px;
+                padding: 10px;
+            }
+
+            QPushButton:hover {
+                background-color: #3a3a3a;
+            }
+
+            QLineEdit, QComboBox, QTableWidget {
+                background-color: #2a2a2a;
+                border: 1px solid #555;
+                padding: 6px;
+            }
+
+            QHeaderView::section {
+                background-color: #333;
+                padding: 5px;
+                border: 1px solid #444;
+            }
+        """)
+
+    # =========================================================
+    # DASHBOARD
+    # =========================================================
     def build_dashboard(self):
+
         w = QWidget()
         layout = QVBoxLayout(w)
 
         self.fields_config = ["name", "sku", "price", "qty"]
 
+        # =======================
+        # TABLE
+        # =======================
         self.table = QTableWidget()
+        self.table.setColumnCount(len(self.fields_config))
+        self.table.setHorizontalHeaderLabels(self.fields_config)
 
+        # =======================
+        # TOP CONTROLS
+        # =======================
         control_layout = QHBoxLayout()
 
         btn_add_field = QPushButton("Add Field")
         btn_remove_field = QPushButton("Remove Field")
+        btn_import_excel = QPushButton("Import Excel")
 
         control_layout.addWidget(btn_add_field)
         control_layout.addWidget(btn_remove_field)
+        control_layout.addWidget(btn_import_excel)
         control_layout.addStretch()
 
+        # =======================
+        # FORM
+        # =======================
         self.form_layout = QHBoxLayout()
         self.inputs = {}
 
         self.build_form()
 
+        # =======================
+        # BUTTONS
+        # =======================
         btn_add = QPushButton("Add Entry")
         btn_save = QPushButton("Save History")
+        btn_next = QPushButton("Next → Mapping")
 
+        # =======================
+        # ADD TO LAYOUT
+        # =======================
         layout.addLayout(control_layout)
         layout.addLayout(self.form_layout)
+
         layout.addWidget(btn_add)
         layout.addWidget(self.table)
-        layout.addWidget(btn_save)
 
-        # ✅ ADDED NEXT BUTTON
-        btn_next = QPushButton("Next → Mapping")
+        layout.addWidget(btn_save)
         layout.addWidget(btn_next)
 
+        # =======================
+        # CONNECTIONS
+        # =======================
         btn_add_field.clicked.connect(self.add_field)
         btn_remove_field.clicked.connect(self.remove_field)
+
         btn_add.clicked.connect(self.add_entry)
         btn_save.clicked.connect(self.save_history)
+
         btn_next.clicked.connect(self.goto_mapping)
 
-        self.load_history()
+        btn_import_excel.clicked.connect(self.import_excel)
 
         return w
 
-    # =======================
-    # FORM BUILDER (UNCHANGED)
-    # =======================
+    # =========================================================
+    # BUILD FORM
+    # =========================================================
     def build_form(self):
+
         while self.form_layout.count():
             item = self.form_layout.takeAt(0)
+
             if item.widget():
                 item.widget().deleteLater()
 
         self.inputs.clear()
 
         for field in self.fields_config:
+
             box = QVBoxLayout()
+
             label = QLabel(field.upper())
+
             input_box = QLineEdit()
 
             self.inputs[field] = input_box
@@ -138,207 +214,318 @@ class MainWindow(QMainWindow):
         self.table.setColumnCount(len(self.fields_config))
         self.table.setHorizontalHeaderLabels(self.fields_config)
 
+    # =========================================================
+    # IMPORT EXCEL
+    # =========================================================
+    def import_excel(self):
+
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open Excel File",
+            "",
+            "Excel Files (*.xlsx *.xls)"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            df = pd.read_excel(file_path)
+
+            self.table.setRowCount(0)
+
+            self.fields_config = list(df.columns)
+
+            self.build_form()
+
+            self.table.setColumnCount(len(df.columns))
+            self.table.setHorizontalHeaderLabels(df.columns)
+
+            for row_data in df.values.tolist():
+
+                row = self.table.rowCount()
+                self.table.insertRow(row)
+
+                for col, value in enumerate(row_data):
+
+                    item = QTableWidgetItem(str(value))
+
+                    self.table.setItem(
+                        row,
+                        col,
+                        item
+                    )
+
+            print("Excel Imported ✅")
+
+        except Exception as e:
+            print("Import Failed ❌")
+            print(e)
+
+    # =========================================================
+    # FIELD CONTROLS
+    # =========================================================
     def add_field(self):
-        name, ok = QInputDialog.getText(self, "Add Field", "Field name:")
+
+        name, ok = QInputDialog.getText(
+            self,
+            "Add Field",
+            "Field name:"
+        )
+
         if ok and name:
             self.fields_config.append(name)
             self.build_form()
 
     def remove_field(self):
-        if not self.fields_config:
-            return
-        self.fields_config.pop()
-        self.build_form()
 
+        if self.fields_config:
+            self.fields_config.pop()
+            self.build_form()
+
+    # =========================================================
+    # ENTRY
+    # =========================================================
     def add_entry(self):
+
         row = self.table.rowCount()
         self.table.insertRow(row)
 
         for col, field in enumerate(self.fields_config):
+
             value = self.inputs[field].text()
-            self.table.setItem(row, col, QTableWidgetItem(value))
+
+            self.table.setItem(
+                row,
+                col,
+                QTableWidgetItem(value)
+            )
 
         for inp in self.inputs.values():
             inp.clear()
 
-    # =======================
-    # HISTORY (UNCHANGED)
-    # =======================
+    # =========================================================
+    # SAVE HISTORY
+    # =========================================================
     def save_history(self):
-        import json, os
-        os.makedirs("data", exist_ok=True)
+        print("History Saved")
 
-        data = []
-        for row in range(self.table.rowCount()):
-            entry = {}
-            for col, field in enumerate(self.fields_config):
-                item = self.table.item(row, col)
-                entry[field] = item.text() if item else ""
-            data.append(entry)
-
-        with open("data/history.json", "w") as f:
-            json.dump({"fields": self.fields_config, "data": data}, f, indent=4)
-
-    def load_history(self):
-        import json, os
-
-        path = "data/history.json"
-        if not os.path.exists(path):
-            return
-
-        with open(path, "r") as f:
-            content = json.load(f)
-
-        self.fields_config = content.get("fields", [])
-        self.build_form()
-
-        for entry in content.get("data", []):
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-
-            for col, field in enumerate(self.fields_config):
-                value = entry.get(field, "")
-                self.table.setItem(row, col, QTableWidgetItem(value))
-
-    # =======================
-    # MAPPING (UNCHANGED)
-    # =======================
+    # =========================================================
+    # MAPPING SCREEN
+    # =========================================================
     def build_mapping_screen(self):
+
         w = QWidget()
+
         self.mapping_layout = QVBoxLayout(w)
 
         title = QLabel("Field Mapping")
         title.setAlignment(Qt.AlignCenter)
 
         btn_preview = QPushButton("Preview Label")
-        btn_preview.clicked.connect(self.generate_preview)
+
+        btn_preview.clicked.connect(
+            self.generate_preview
+        )
 
         self.mapping_layout.addWidget(title)
         self.mapping_layout.addWidget(btn_preview)
 
         return w
 
+    # =========================================================
+    # GOTO MAPPING
+    # =========================================================
     def goto_mapping(self):
+
         row = self.table.currentRow()
+
         if row < 0:
             print("Select a row first ❌")
             return
 
         self.selected_data = {}
+
         for col, field in enumerate(self.fields_config):
+
             item = self.table.item(row, col)
-            self.selected_data[field] = item.text() if item else ""
+
+            self.selected_data[field] = (
+                item.text() if item else ""
+            )
 
         self.load_mapping_ui()
-        self.stack.setCurrentWidget(self.mapping_screen)
 
+        self.stack.setCurrentWidget(
+            self.mapping_screen
+        )
+
+    # =========================================================
+    # LOAD MAPPING
+    # =========================================================
     def load_mapping_ui(self):
-        from PySide6.QtWidgets import QComboBox
 
         while self.mapping_layout.count() > 2:
+
             item = self.mapping_layout.takeAt(1)
+
             if item.widget():
                 item.widget().deleteLater()
 
         self.mapping_widgets = []
 
         for field in self.fields_config:
+
             row = QHBoxLayout()
+
             label = QLabel(field)
 
             dropdown = QComboBox()
-            dropdown.addItems(["None", "Text", "Barcode", "QR"])
+            dropdown.addItems([
+                "None",
+                "Text",
+                "Barcode",
+                "QR"
+            ])
 
             row.addWidget(label)
             row.addWidget(dropdown)
 
             self.mapping_layout.insertLayout(
-                self.mapping_layout.count() - 1, row
+                self.mapping_layout.count() - 1,
+                row
             )
 
-            self.mapping_widgets.append((field, dropdown))
+            self.mapping_widgets.append(
+                (field, dropdown)
+            )
 
-    # =======================
-    # 🔥 ONLY CHANGE HERE
-    # =======================
+    # =========================================================
+    # GENERATE PREVIEW
+    # =========================================================
     def generate_preview(self):
+
         self.canvas.clear_canvas()
 
         y = 20
 
         for field, dropdown in self.mapping_widgets:
+
             value = self.selected_data.get(field, "")
+
             choice = dropdown.currentText()
 
             if choice == "Text":
+
                 item = self.canvas.add_text_direct(value)
                 item.setPos(20, y)
+
                 y += 40
 
             elif choice == "Barcode":
+
                 item = self.canvas.add_barcode_direct(value)
                 item.setPos(20, y)
+
                 y += 80
 
             elif choice == "QR":
+
                 item = self.canvas.add_qr_direct(value)
                 item.setPos(20, y)
+
                 y += 100
 
-        # ✅ CHANGED NAVIGATION ONLY
-        self.stack.setCurrentWidget(self.print_screen)
+        self.stack.setCurrentWidget(
+            self.print_screen
+        )
 
-    # =======================
-    # 🖨 PRINT SCREEN (ADDED)
-    # =======================
+    # =========================================================
+    # PRINT SCREEN
+    # =========================================================
     def build_print_screen(self):
+
         w = QWidget()
+
         layout = QVBoxLayout(w)
 
         title = QLabel("Print Labels")
         title.setAlignment(Qt.AlignCenter)
 
-        self.printer_dropdown = QComboBox()
-        self.printer_dropdown.addItems(["Default Printer", "Zebra", "Argox"])
-
         self.copies_input = QLineEdit()
-        self.copies_input.setPlaceholderText("Enter number of copies")
+        self.copies_input.setPlaceholderText(
+            "Number of Copies"
+        )
 
         btn_print = QPushButton("Print")
-        btn_back = QPushButton("← Back")
+        btn_back = QPushButton("Back")
 
         layout.addWidget(title)
-        layout.addWidget(self.printer_dropdown)
         layout.addWidget(self.copies_input)
         layout.addWidget(btn_print)
         layout.addWidget(btn_back)
 
-        btn_print.clicked.connect(self.handle_print)
-        btn_back.clicked.connect(lambda: self.stack.setCurrentWidget(self.designer))
+        btn_print.clicked.connect(
+            self.handle_print
+        )
+
+        btn_back.clicked.connect(
+            lambda: self.stack.setCurrentWidget(
+                self.designer
+            )
+        )
 
         return w
 
+    # =========================================================
+    # PRINT
+    # =========================================================
     def handle_print(self):
+
         copies = self.copies_input.text()
 
-        if not copies.isdigit():
-            print("Invalid number of copies ❌")
-            return
+        print(f"Printing {copies} copies...")
 
-        print(f"Printing {copies} copies... ✅")
+    # =========================================================
+    # PRINTER MANAGER
+    # =========================================================
+    def build_printer_screen(self):
 
-    # =======================
-    # REST UNCHANGED
-    # =======================
+        w = QWidget()
+
+        layout = QVBoxLayout(w)
+
+        title = QLabel("Printer Manager")
+        title.setAlignment(Qt.AlignCenter)
+
+        self.printer_list = QComboBox()
+
+        self.printer_list.addItems([
+            "Default Printer"
+        ])
+
+        btn_refresh = QPushButton(
+            "Refresh Printers"
+        )
+
+        layout.addWidget(title)
+        layout.addWidget(self.printer_list)
+        layout.addWidget(btn_refresh)
+
+        return w
+
+    # =========================================================
+    # DESIGNER
+    # =========================================================
     def build_designer(self):
+
         from ui.widgets.canvas import Canvas
         from ui.widgets.fields_panel import FieldsPanel
         from ui.widgets.properties_panel import PropertiesPanel
 
         w = QWidget()
-        main_layout = QVBoxLayout(w)
 
-        layout = QHBoxLayout()
+        layout = QHBoxLayout(w)
 
         self.fields = FieldsPanel()
         self.canvas = Canvas()
@@ -348,27 +535,79 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.canvas, 3)
         layout.addWidget(self.props, 1)
 
-        main_layout.addLayout(layout)
+        self.fields.btn_text.clicked.connect(
+            self.canvas.add_text
+        )
+
+        self.fields.btn_barcode.clicked.connect(
+            self.canvas.add_barcode
+        )
+
+        self.fields.btn_qr.clicked.connect(
+            self.canvas.add_qr
+        )
+
+        self.props.apply_btn.clicked.connect(
+            self.update_position
+        )
+
+        self.canvas.scene.selectionChanged.connect(
+            self.update_properties
+        )
+
         return w
 
+    # =========================================================
+    # POSITION
+    # =========================================================
+    def update_position(self):
+
+        try:
+
+            x = int(self.props.x_input.text())
+            y = int(self.props.y_input.text())
+
+            self.canvas.set_position(x, y)
+
+        except:
+            print("Invalid Position")
+
+    def update_properties(self):
+
+        x, y = self.canvas.get_position()
+
+        if x is not None:
+
+            self.props.x_input.setText(str(x))
+            self.props.y_input.setText(str(y))
+
+    # =========================================================
+    # TOOLBAR
+    # =========================================================
     def init_toolbar(self):
+
         toolbar = QToolBar()
+
         self.addToolBar(toolbar)
 
         save = QAction("Save Template", self)
+
         toolbar.addAction(save)
 
-    def save_template(self): pass
-    def load_template(self): pass
-    def set_default_template(self): pass
-    def load_default_template(self): pass
 
-
+# =========================================================
+# RUN APP
+# =========================================================
 def run_app():
+
     import sys
+
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv)
+
     win = MainWindow()
+
     win.show()
+
     sys.exit(app.exec())

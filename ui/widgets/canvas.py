@@ -98,43 +98,44 @@ class Canvas(QGraphicsView):
         return item
 
     def add_barcode_direct(self, value):
-        rect = QGraphicsRectItem(0, 0, 140, 50)
-        rect.setBrush(QBrush(QColor("black")))
+     import barcode
+     from barcode.writer import ImageWriter
+     from PySide6.QtGui import QPixmap
+     from PySide6.QtWidgets import QGraphicsPixmapItem
 
-        rect.setFlags(
-            QGraphicsItem.ItemIsMovable |
-            QGraphicsItem.ItemIsSelectable
-        )
+     code128 = barcode.get("code128", value, writer=ImageWriter())
+     filename = "temp_barcode"
+     code128.save(filename)
 
-        self.scene.addItem(rect)
+     pixmap = QPixmap(f"{filename}.png")
 
-        # barcode value text
-        text = QGraphicsTextItem(value)
-        text.setDefaultTextColor(QColor("black"))
+     item = QGraphicsPixmapItem(pixmap)
+     item.setFlags(
+        QGraphicsItem.ItemIsMovable |
+        QGraphicsItem.ItemIsSelectable
+    )
 
-        text.setParentItem(rect)
-        text.setPos(0, 55)
-
-        return rect
+     self.scene.addItem(item)
+     return item
 
     def add_qr_direct(self, value):
-        rect = QGraphicsRectItem(0, 0, 80, 80)
-        rect.setBrush(QBrush(QColor("black")))
+     import qrcode
+     from PySide6.QtGui import QPixmap
+     from PySide6.QtWidgets import QGraphicsPixmapItem
 
-        rect.setFlags(
-            QGraphicsItem.ItemIsMovable |
-            QGraphicsItem.ItemIsSelectable
-        )
+     img = qrcode.make(value)
+     img.save("temp_qr.png")
 
-        self.scene.addItem(rect)
+     pixmap = QPixmap("temp_qr.png")
 
-        text = QGraphicsTextItem("QR")
-        text.setDefaultTextColor(QColor("white"))
+     item = QGraphicsPixmapItem(pixmap)
+     item.setFlags(
+        QGraphicsItem.ItemIsMovable |
+        QGraphicsItem.ItemIsSelectable
+    )
 
-        text.setParentItem(rect)
-        text.setPos(20, 25)
-
-        return rect
+     self.scene.addItem(item)
+     return item
 
     # =========================
     # SELECTION + POSITION
