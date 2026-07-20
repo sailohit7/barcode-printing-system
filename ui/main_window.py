@@ -34,11 +34,18 @@ class MainWindow(QMainWindow):
         self.btn_designer = QPushButton("Label Designer")
         self.btn_printer = QPushButton("Printer Manager")
 
+       # NEW
+        self.btn_history = QPushButton("SQL History")
+        self.btn_connection = QPushButton("Printer Connection")
+        sidebar.addWidget(self.btn_connection)
+
         sidebar.addWidget(self.btn_dashboard)
         sidebar.addWidget(self.btn_designer)
         sidebar.addWidget(self.btn_printer)
-        sidebar.addStretch()
+        sidebar.addWidget(self.btn_connection)
+        sidebar.addWidget(self.btn_history)   # NEW
 
+        sidebar.addStretch()
         # =======================
         # STACK
         # =======================
@@ -49,13 +56,18 @@ class MainWindow(QMainWindow):
         self.mapping_screen = self.build_mapping_screen()
         self.print_screen = self.build_print_screen()
         self.printer_screen = self.build_printer_screen()
+        self.connection_screen = self.build_connection_screen()
+
+        # NEW
+        self.history_screen = self.build_history_screen()
 
         self.stack.addWidget(self.dashboard)
         self.stack.addWidget(self.designer)
         self.stack.addWidget(self.mapping_screen)
         self.stack.addWidget(self.print_screen)
         self.stack.addWidget(self.printer_screen)
-
+        self.stack.addWidget(self.connection_screen)
+        self.stack.addWidget(self.history_screen)
         main_layout.addLayout(sidebar, 1)
         main_layout.addWidget(self.stack, 4)
 
@@ -75,6 +87,18 @@ class MainWindow(QMainWindow):
         self.btn_printer.clicked.connect(
             lambda: self.stack.setCurrentWidget(self.printer_screen)
         )
+
+        self.btn_connection.clicked.connect(
+            lambda: self.stack.setCurrentWidget(
+            self.connection_screen
+        )
+)
+
+        self.btn_history.clicked.connect(
+            lambda: self.stack.setCurrentWidget(
+                   self.history_screen
+            )
+       )
 
         # =======================
         # STYLE
@@ -482,10 +506,36 @@ class MainWindow(QMainWindow):
     # =========================================================
     def handle_print(self):
 
-        copies = self.copies_input.text()
+     copies = self.copies_input.text()
 
-        print(f"Printing {copies} copies...")
+     if not copies:
+        copies = "1"
 
+     printer_name = "Default Printer"
+
+     if hasattr(self, "printer_list"):
+        printer_name = self.printer_list.currentText()
+
+     print(f"Printing {copies} copies...")
+
+     try:
+
+         from database.sql_manager import SQLManager
+
+         db = SQLManager()
+
+         db.save_print(
+            self.selected_data,
+            printer_name,
+            int(copies)
+        )
+
+         print("Saved To SQL Server ✅")
+
+     except Exception as e:
+
+         print("SQL Error ❌")
+         print(e)
     # =========================================================
     # PRINTER MANAGER
     # =========================================================
@@ -513,6 +563,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(btn_refresh)
 
         return w
+        
 
     # =========================================================
     # DESIGNER
@@ -533,7 +584,7 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(self.fields, 1)
         layout.addWidget(self.canvas, 3)
-        layout.addWidget(self.props, 1)
+        layout.addWidget(self.props, 1) 
 
         self.fields.btn_text.clicked.connect(
             self.canvas.add_text
@@ -580,6 +631,73 @@ class MainWindow(QMainWindow):
 
             self.props.x_input.setText(str(x))
             self.props.y_input.setText(str(y))
+    
+
+    def build_history_screen(self):
+
+      w = QWidget()
+
+      layout = QVBoxLayout(w)
+
+      title = QLabel("SQL Print History")
+      title.setAlignment(Qt.AlignCenter)
+
+      self.history_table = QTableWidget()
+
+      btn_refresh = QPushButton("Refresh")
+
+      btn_refresh.clicked.connect(
+        self.load_sql_history
+    )
+
+      layout.addWidget(title)
+      layout.addWidget(self.history_table)
+      layout.addWidget(btn_refresh)
+
+      return w
+    
+
+    def load_sql_history(self):
+
+      from database.sql_manager import SQLManager
+
+      db = SQLManager()
+
+      rows = db.get_history()
+
+      headers = [
+        "ID",
+        "ProductName",
+        "SKU",
+        "Price",
+        "Qty",
+        "Printer",
+        "Copies",
+        "PrintedAt"
+    ]
+
+      self.history_table.setColumnCount(
+        len(headers)
+    )
+
+      self.history_table.setHorizontalHeaderLabels(
+        headers
+    )
+
+      self.history_table.setRowCount(
+        len(rows)
+    )
+
+      for row_idx, row_data in enumerate(rows):
+
+        for col_idx, value in enumerate(row_data):
+
+            self.history_table.setItem(
+                row_idx,
+                col_idx,
+                QTableWidgetItem(str(value))
+            )
+
 
     # =========================================================
     # TOOLBAR
